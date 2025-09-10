@@ -1,147 +1,31 @@
+# Use the latest 2.1 version of CircleCI pipeline process engine.
+# See: https://circleci.com/docs/reference/configuration-reference
 version: 2.1
-orbs:
-  node: circleci/node@5.0.1
-  docker: circleci/docker@2.1.4
-  snyk: snyk/snyk@1.5.0
 
+# Define a job to be invoked later in a workflow.
+# See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#jobs-overview & https://circleci.com/docs/reference/configuration-reference/#jobs
 jobs:
-  build:
+  say-hello:
+    # Specify the execution environment. You can specify an image from Docker Hub or use one of our convenience images from CircleCI's Developer Hub.
+    # See: https://circleci.com/docs/guides/execution-managed/executor-intro/ & https://circleci.com/docs/reference/configuration-reference/#executor-job
     docker:
-      - image: cimg/node:22.19
-    steps:
-      - checkout
+      # Specify the version you desire here
+      # See: https://circleci.com/developer/images/image/cimg/base
+      - image: cimg/base:current
 
-      - node/install-packages:
-          pkg-manager: npm
-
-  test:
-    docker:
-      - image: cimg/node:22.19
+    # Add steps to the job
+    # See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#steps-overview & https://circleci.com/docs/reference/configuration-reference/#steps
     steps:
+      # Checkout the code as the first step.
       - checkout
-      - node/install-packages:
-          pkg-manager: npm
-      - run: |
-          echo "Running tests..."
-          npm run test -- --run
-
-  scan:
-    docker:
-      - image: cimg/node:16.10
-    environment:
-      IMAGE_NAME: nzj002/node-app-test-repository
-    steps:
-      - checkout
-      - setup_remote_docker
-      - docker/check:
-          docker-username: DOCKER_LOGIN
-          docker-password: DOCKER_PASSWORD
-      - run: docker build -t $DOCKER_IMAGE .
-      - snyk/scan:
-          docker-image-name: $DOCKER_IMAGE
-          fail-on-issues: false
-          severity-threshold: medium
-  publish:
-    executor: docker/docker
-    steps:
-      - setup_remote_docker
-      - checkout
-      - docker/check:
-          docker-username: DOCKER_LOGIN
-          docker-password: DOCKER_PASSWORD
-      - docker/build:
-          image: $DOCKER_IMAGE
-          tag: << pipeline.git.revision >>,latest
-      - docker/push:
-          image: $DOCKER_IMAGE
-          tag: << pipeline.git.revision >>,latest
-
-  deploy:
-    working_directory: ~/repo
-    docker:
-      - image: cimg/node:23.10.0
-    steps:
-      - checkout
-      - restore_cache:
-          key: dependency-cache-{{ checksum "package-lock.json" }}
       - run:
-          name: Install Dependencies
-          command: npm install
-      - save_cache:
-          key: dependency-cache-{{ checksum "package-lock.json" }}
-          paths:
-            - ./node_modules
-      - run:
-          name: Build React App
-          command: npm run build
-      - save_cache:
-          key: app-build-cache-{{ .Branch }}
-          paths:
-            - ./dist
-      - run:
-          name: Deploy to Netlify
-          command: ./node_modules/.bin/netlify deploy --site $NETLIFY_SITE_ID --auth $NETLIFY_ACCESS_TOKEN --prod --dir=dist
+          name: "Say hello"
+          command: "echo Hello, World!"
 
+# Orchestrate jobs using workflows
+# See: https://circleci.com/docs/guides/orchestrate/workflows/ & https://circleci.com/docs/reference/configuration-reference/#workflows
 workflows:
-  workflow-develop:
+  say-hello-workflow: # This is the name of the workflow, feel free to change it to better match your workflow.
+    # Inside the workflow, you define the jobs you want to run.
     jobs:
-      - build:
-          filters:
-            branches:
-              only: develop
-      - test:
-          requires:
-            - build
-          filters:
-            branches:
-              only: develop
-      - scan:
-          requires:
-            - build
-          filters:
-            branches:
-              only: develop
-      - publish:
-          requires:
-            - test
-          filters:
-            branches:
-              only: develop
-
-  workflow-release:
-    jobs:
-      - build:
-          filters:
-            branches:
-              only: release
-      - test:
-          requires:
-            - build
-          filters:
-            branches:
-              only: release
-      - scan:
-          requires:
-            - build
-          filters:
-            branches:
-              only: release
-      - publish:
-          requires:
-            - test
-          filters:
-            branches:
-              only: release
-      - deploy:
-          requires:
-            - publish
-          filters:
-            branches:
-              only: release
-
-  workflow-release-only:
-    jobs:
-      - deploy:
-          filters:
-            branches:
-              only: release-only
+      - say-hello
